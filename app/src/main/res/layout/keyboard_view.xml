@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/keyboard_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#121212"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <LinearLayout
+        android:id="@+id/vowels_bar"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginBottom="6dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:weightSum="7">
+
+        <Button android:id="@+id/v0" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/v1" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/v2" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/v3" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/v4" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/v5" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/v6" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:textColor="#FFFFFF" android:textSize="18sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginBottom="4dp"
+        android:orientation="horizontal"
+        android:weightSum="4">
+
+        <Button android:id="@+id/key_ha" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ሀ" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/key_le" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ለ" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/key_hha" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ሐ" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/key_me" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="መ" android:textColor="#FFFFFF" android:textSize="18sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginBottom="4dp"
+        android:orientation="horizontal"
+        android:weightSum="4">
+
+        <Button android:id="@+id/key_se" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ሠ" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/key_re" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ረ" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/key_sa" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ሰ" android:textColor="#FFFFFF" android:textSize="18sp" />
+        <Button android:id="@+id/key_sha" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="2dp" android:layout_weight="1" android:backgroundTint="#242424" android:text="ሸ" android:textColor="#FFFFFF" android:textSize="18sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal"
+        android:weightSum="4">
+
+        <Button
+            android:id="@+id/key_backspace"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="1"
+            android:backgroundTint="#3A2222"
+            android:text="⌫"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/key_space"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="2"
+            android:backgroundTint="#2F2F2F"
+            android:text="Space"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/key_enter"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="1"
+            android:backgroundTint="#1E4620"
+            android:text="Enter"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+</LinearLayout>
