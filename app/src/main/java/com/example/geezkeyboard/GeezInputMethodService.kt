@@ -34,7 +34,6 @@ class GeezInputMethodService : InputMethodService() {
     private var lastShiftClickTime = 0L
     private var darkThemeEnabled = true
 
-    // Tracks recent Latin keystrokes for phonetic combinations (e.g. m + a -> ማ, s + h -> ሽ)
     private var lastLatinChar: Char? = null
 
     private lateinit var rootFrame: FrameLayout
@@ -98,39 +97,46 @@ class GeezInputMethodService : InputMethodService() {
         map
     }
 
-    // Phonetic QWERTY rows: Triple(LatinHint, DefaultBaseChar, SadisBaseChar)
+    // Phonetic QWERTY rows matching the reference layout:
+    // Top: q(ቅ), w(ው), e(ን), r(ር), t(ት), y(ይ), u(ኑ), i(ኒ), o(ኖ), p(ፕ)
+    // Middle: a(ና), s(ስ), d(ድ), f(ፍ), g(ግ), h(ህ), j(ጅ), k(ክ), l(ል), ie(ሳድስ), ?(ጥያቄ)
+    // Bottom: ⇧, z(ዝ), x(ሽ), c(ች), v(ቭ), b(ብ), n(ን), m(ም), ⌫(Delete on right)
     private val qwertyPhoneticRows: List<List<Triple<String, Char, Char>>> = listOf(
         listOf(
             Triple("q", 'ቀ', 'ቅ'),
             Triple("w", 'ወ', 'ው'),
-            Triple("e", 'አ', 'እ'),
+            Triple("e", 'ነ', 'ን'),
             Triple("r", 'ረ', 'ር'),
             Triple("t", 'ተ', 'ት'),
             Triple("y", 'የ', 'ይ'),
-            Triple("u", 'ኡ', 'ኡ'),
-            Triple("i", 'ኢ', 'ኢ'),
-            Triple("o", 'ኦ', 'ኦ'),
+            Triple("u", 'ኑ', 'ኑ'),
+            Triple("i", 'ኒ', 'ኒ'),
+            Triple("o", 'ኖ', 'ኖ'),
             Triple("p", 'ፐ', 'ፕ')
         ),
         listOf(
-            Triple("a", 'አ', 'አ'),
+            Triple("a", 'ና', 'ና'),
             Triple("s", 'ሰ', 'ስ'),
             Triple("d", 'ደ', 'ድ'),
-            Triple("f", 'ፈ', 'ፍ'),
+            Triple("f", 'ፍ', 'ፍ'),
             Triple("g", 'ገ', 'ግ'),
             Triple("h", 'ሀ', 'ህ'),
             Triple("j", 'ጀ', 'ጅ'),
             Triple("k", 'ከ', 'ክ'),
-            Triple("l", 'ለ', 'ል')
+            Triple("l", 'ለ', 'ል'),
+            Triple("ie", 'ህ', 'ህ'),
+            Triple("?", '?', '?')
         ),
         listOf(
+            Triple("⇧", ' ', ' '),
             Triple("z", 'ዘ', 'ዝ'),
             Triple("x", 'ሸ', 'ሽ'),
             Triple("c", 'ቸ', 'ች'),
             Triple("v", 'ቨ', 'ቭ'),
             Triple("b", 'በ', 'ብ'),
             Triple("n", 'ነ', 'ን'),
-            Triple("m", 'መ', 'ም')
+            Triple("m", 'መ', 'ም'),
+            Triple("⌫", ' ', ' ')
         )
     )
 
@@ -144,7 +150,7 @@ class GeezInputMethodService : InputMethodService() {
     private val englishQwertyRows: List<List<String>> = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
         listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-        listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m")
+        listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m", "DEL")
     )
 
     private val emojiRows: List<List<String>> = listOf(
@@ -153,13 +159,18 @@ class GeezInputMethodService : InputMethodService() {
         listOf("😢", "😡", "🤔", "👏", "🤝", "💪", "🎈", "🎁", "📌", "🔔")
     )
 
-    // Vowel combinations when a vowel key (a, e, i, o, u) is pressed after a Geez consonant
+    // Vowel order mapping:
+    // a -> 4th order (ራብዕ: ና, ማ, ሃ)
+    // e -> 1st order (ግዕዝ: ነ, መ, ሀ)
+    // u -> 2nd order (ካዕብ: ኑ, ሙ, ሁ)
+    // i -> 3rd order (ሳልስ: ኒ, ሚ, ሂ)
+    // o -> 7th order (ሳብዕ: ኖ, ሞ, ሆ)
     private val vowelToOrderIndex: Map<Char, Int> = mapOf(
-        'a' to 3, // ራብዕ (ማ, ሀ, ዛ)
-        'e' to 0, // ግዕዝ (መ, ሀ, ዘ)
-        'u' to 1, // ካዕብ (ሙ, ሁ, ዙ)
-        'i' to 2, // ሳልስ (ሚ, ሂ, ዚ)
-        'o' to 6  // ሳብዕ (ሞ, ሆ, ዞ)
+        'a' to 3,
+        'e' to 0,
+        'u' to 1,
+        'i' to 2,
+        'o' to 6
     )
 
     private val digraphMap: Map<String, Char> = mapOf(
@@ -188,6 +199,15 @@ class GeezInputMethodService : InputMethodService() {
         tvCurrentLayoutLabel = inflated.findViewById(R.id.tvCurrentLayoutLabel)
         btnModeToggle = inflated.findViewById(R.id.btnModeToggle)
         btnSpace = inflated.findViewById(R.id.btnSpace)
+
+        // Increase overall keyboard height and row spacing
+        vowelBar.layoutParams = vowelBar.layoutParams.apply {
+            height = dp(46)
+        }
+        numberRow.layoutParams = numberRow.layoutParams.apply {
+            height = dp(42)
+        }
+        keysContainer.setPadding(0, dp(2), 0, dp(4))
 
         setupNumberRow()
         setupControls(inflated)
@@ -244,12 +264,11 @@ class GeezInputMethodService : InputMethodService() {
             layoutPickerOverlay.addView(row)
         }
 
-        // Bottom row: Theme / Settings / Cancel
         val bottomActionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(46)
+                dp(48)
             ).apply { setMargins(dp(3), dp(4), dp(3), dp(2)) }
         }
 
@@ -370,7 +389,7 @@ class GeezInputMethodService : InputMethodService() {
         for (i in nums.indices) {
             val n = nums[i]
             val gn = geezNums[i]
-            val tv = createKeyView(n, "#E5A93C", 14f)
+            val tv = createKeyView(n, "#E5A93C", 15f)
             tv.setOnClickListener {
                 commitText(n)
                 lastLatinChar = null
@@ -500,11 +519,75 @@ class GeezInputMethodService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(44)
-                ).apply { setMargins(0, 2, 0, 2) }
+                    dp(52)
+                ).apply { setMargins(0, dp(2), 0, dp(2)) }
             }
 
             for ((hint, firstBase, sadisBase) in row) {
+                if (hint == "⌫") {
+                    val delView = createKeyView("⌫", "#E5A93C", 18f)
+                    delView.setOnClickListener { performBackspace() }
+                    delView.setOnTouchListener { _, event ->
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                isDeleting = true
+                                repeatHandler.postDelayed(object : Runnable {
+                                    override fun run() {
+                                        if (isDeleting) {
+                                            performBackspace()
+                                            repeatHandler.postDelayed(this, 65)
+                                        }
+                                    }
+                                }, 400)
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> isDeleting = false
+                        }
+                        false
+                    }
+                    val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.3f)
+                    params.setMargins(2, 0, 2, 0)
+                    rowLayout.addView(delView, params)
+                    continue
+                }
+
+                if (hint == "⇧") {
+                    val shiftLabel = if (isCapsLock) "⇪" else "⇧"
+                    val shiftColor = if (sadisMode || isShiftOn || isCapsLock) "#E5A93C" else "#FFFFFF"
+                    val shiftView = createKeyView(shiftLabel, shiftColor, 18f)
+                    shiftView.setOnClickListener {
+                        sadisMode = !sadisMode
+                        btnModeToggle.text = if (sadisMode) "ሳድስ" else "ሀግእ"
+                        refreshKeyboard()
+                    }
+                    val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.2f)
+                    params.setMargins(2, 0, 2, 0)
+                    rowLayout.addView(shiftView, params)
+                    continue
+                }
+
+                if (hint == "ie") {
+                    val ieView = createDualLabelKeyView("ህ", "ie")
+                    ieView.setOnClickListener {
+                        applySadisToPreviousChar()
+                    }
+                    val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    params.setMargins(2, 0, 2, 0)
+                    rowLayout.addView(ieView, params)
+                    continue
+                }
+
+                if (hint == "?") {
+                    val qView = createKeyView("?", "#E5A93C", 18f)
+                    qView.setOnClickListener {
+                        commitText("?")
+                        lastLatinChar = null
+                    }
+                    val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    params.setMargins(2, 0, 2, 0)
+                    rowLayout.addView(qView, params)
+                    continue
+                }
+
                 val baseChar = if (sadisMode) sadisBase else firstBase
                 val forms = fidelFamilies[firstBase] ?: fidelFamilies[baseChar] ?: listOf(baseChar.toString())
                 val displayChar = forms.getOrElse(defaultIdx) { forms.first() }
@@ -530,11 +613,29 @@ class GeezInputMethodService : InputMethodService() {
         }
     }
 
+    // Converts the character immediately before the cursor to its 6th order (ሳድስ) form when "ie" is pressed
+    private fun applySadisToPreviousChar() {
+        val ic = currentInputConnection ?: return
+        val prev = ic.getTextBeforeCursor(1, 0)?.toString()
+        if (prev != null && charToFamily.containsKey(prev)) {
+            val family = charToFamily[prev]!!
+            val sadisForm = family.getOrElse(5) { prev }
+            ic.deleteSurroundingText(1, 0)
+            ic.commitText(sadisForm, 1)
+            showVowelBar(family)
+            lastLatinChar = null
+        } else {
+            sadisMode = !sadisMode
+            btnModeToggle.text = if (sadisMode) "ሳድስ" else "ሀግእ"
+            refreshKeyboard()
+        }
+    }
+
     private fun handlePhoneticKey(latinCh: Char, defaultDisplayChar: String, forms: List<String>) {
         val ic = currentInputConnection ?: return
         val prevChar = ic.getTextBeforeCursor(1, 0)?.toString()
 
-        // 1. Vowel following a Geez consonant (e.g., m then a -> ማ, m then e -> መ, m then u -> ሙ, m then i -> ሚ, m then o -> ሞ)
+        // 1. Vowel following a Geez consonant (e.g., n/ን + o -> ኖ, n/ን + a -> ና, m/ም + o -> ሞ)
         val vowelOrder = vowelToOrderIndex[latinCh]
         if (vowelOrder != null && prevChar != null && charToFamily.containsKey(prevChar)) {
             val family = charToFamily[prevChar]!!
@@ -591,14 +692,14 @@ class GeezInputMethodService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(44)
-                ).apply { setMargins(0, 2, 0, 2) }
+                    dp(52)
+                ).apply { setMargins(0, dp(2), 0, dp(2)) }
             }
 
             for (baseChar in row) {
                 val forms = fidelFamilies[baseChar] ?: listOf(baseChar.toString())
                 val displayChar = forms.getOrElse(formIndex) { forms.first() }
-                val tv = createKeyView(displayChar, "#FFFFFF", 17f)
+                val tv = createKeyView(displayChar, "#FFFFFF", 19f)
 
                 tv.setOnClickListener {
                     commitText(displayChar)
@@ -626,51 +727,61 @@ class GeezInputMethodService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(44)
-                ).apply { setMargins(0, 2, 0, 2) }
+                    dp(52)
+                ).apply { setMargins(0, dp(2), 0, dp(2)) }
             }
 
             for (keyText in row) {
-                if (keyText == "SHIFT") {
-                    val shiftLabel = if (isCapsLock) "⇪" else "⇧"
-                    val shiftColor = if (isShiftOn || isCapsLock) "#E5A93C" else "#FFFFFF"
-                    val tv = createKeyView(shiftLabel, shiftColor, 18f)
-                    tv.setOnClickListener {
-                        val now = System.currentTimeMillis()
-                        if (now - lastShiftClickTime < 350) {
-                            isCapsLock = !isCapsLock
-                            isShiftOn = isCapsLock
-                        } else {
-                            if (isCapsLock) {
-                                isCapsLock = false
-                                isShiftOn = false
+                when (keyText) {
+                    "SHIFT" -> {
+                        val shiftLabel = if (isCapsLock) "⇪" else "⇧"
+                        val shiftColor = if (isShiftOn || isCapsLock) "#E5A93C" else "#FFFFFF"
+                        val tv = createKeyView(shiftLabel, shiftColor, 19f)
+                        tv.setOnClickListener {
+                            val now = System.currentTimeMillis()
+                            if (now - lastShiftClickTime < 350) {
+                                isCapsLock = !isCapsLock
+                                isShiftOn = isCapsLock
                             } else {
-                                isShiftOn = !isShiftOn
+                                if (isCapsLock) {
+                                    isCapsLock = false
+                                    isShiftOn = false
+                                } else {
+                                    isShiftOn = !isShiftOn
+                                }
                             }
-                        }
-                        lastShiftClickTime = now
-                        refreshKeyboard()
-                    }
-                    val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.3f)
-                    params.setMargins(2, 0, 2, 0)
-                    rowLayout.addView(tv, params)
-                } else {
-                    val displayed = if (isShiftOn || isCapsLock) keyText.uppercase() else keyText.lowercase()
-                    val tv = createKeyView(displayed, "#FFFFFF", 16f)
-                    tv.setOnClickListener {
-                        commitText(displayed)
-                        if (isShiftOn && !isCapsLock) {
-                            isShiftOn = false
+                            lastShiftClickTime = now
                             refreshKeyboard()
                         }
+                        val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.3f)
+                        params.setMargins(2, 0, 2, 0)
+                        rowLayout.addView(tv, params)
                     }
-                    tv.setOnLongClickListener {
-                        commitText(keyText.uppercase())
-                        true
+                    "DEL" -> {
+                        val tv = createKeyView("⌫", "#E5A93C", 18f)
+                        tv.setOnClickListener { performBackspace() }
+                        val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.3f)
+                        params.setMargins(2, 0, 2, 0)
+                        rowLayout.addView(tv, params)
                     }
-                    val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-                    params.setMargins(2, 0, 2, 0)
-                    rowLayout.addView(tv, params)
+                    else -> {
+                        val displayed = if (isShiftOn || isCapsLock) keyText.uppercase() else keyText.lowercase()
+                        val tv = createKeyView(displayed, "#FFFFFF", 18f)
+                        tv.setOnClickListener {
+                            commitText(displayed)
+                            if (isShiftOn && !isCapsLock) {
+                                isShiftOn = false
+                                refreshKeyboard()
+                            }
+                        }
+                        tv.setOnLongClickListener {
+                            commitText(keyText.uppercase())
+                            true
+                        }
+                        val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                        params.setMargins(2, 0, 2, 0)
+                        rowLayout.addView(tv, params)
+                    }
                 }
             }
             keysContainer.addView(rowLayout)
@@ -683,12 +794,12 @@ class GeezInputMethodService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(44)
-                ).apply { setMargins(0, 2, 0, 2) }
+                    dp(52)
+                ).apply { setMargins(0, dp(2), 0, dp(2)) }
             }
 
             for (keyText in row) {
-                val tv = createKeyView(keyText, "#E5A93C", 16f)
+                val tv = createKeyView(keyText, "#E5A93C", 18f)
                 tv.setOnClickListener {
                     commitText(keyText)
                 }
@@ -705,7 +816,7 @@ class GeezInputMethodService : InputMethodService() {
         val spannable = SpannableString(full)
         val hintStart = mainChar.length
         spannable.setSpan(
-            RelativeSizeSpan(0.55f),
+            RelativeSizeSpan(0.54f),
             hintStart,
             full.length,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -720,7 +831,7 @@ class GeezInputMethodService : InputMethodService() {
         return TextView(this).apply {
             text = spannable
             setTextColor(Color.parseColor(if (darkThemeEnabled) "#FFFFFF" else "#121417"))
-            textSize = 17f
+            textSize = 19f
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(if (darkThemeEnabled) "#23262B" else "#FFFFFF"))
@@ -748,7 +859,7 @@ class GeezInputMethodService : InputMethodService() {
             val tv = TextView(this).apply {
                 text = form
                 setTextColor(Color.parseColor("#E5A93C"))
-                textSize = 16f
+                textSize = 17f
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor(if (darkThemeEnabled) "#2A2E35" else "#FFFFFF"))
