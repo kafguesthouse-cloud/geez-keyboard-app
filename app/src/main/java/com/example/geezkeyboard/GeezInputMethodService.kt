@@ -28,13 +28,13 @@ class GeezInputMethodService : InputMethodService() {
     private lateinit var tvCurrentLayoutLabel: TextView
     private lateinit var btnModeToggle: TextView
 
-    // Full Geez fidel families (7 orders each: 1st, 2nd, 3rd, 4th, 5th, 6th, 7th)
+    // All 7 orders for every Geez consonant/base: [1st, 2nd, 3rd, 4th, 5th, 6th, 7th]
     private val fidelFamilies: Map<Char, List<String>> = mapOf(
         'ሀ' to listOf("ሀ", "ሁ", "ሂ", "ሃ", "ሄ", "ህ", "ሆ"),
         'ለ' to listOf("ለ", "ሉ", "ሊ", "ላ", "ሌ", "ል", "ሎ"),
-        'ሐ' to listOf("ሐ", "ሑ", "ሒ", "ሓ", "ሔ", "ሕ", "齁".replace("齁", "ሗ")),
+        'ሐ' to listOf("ሐ", "ሑ", "ሒ", "ሓ", "ሔ", "ሕ", "ሗ"),
         'መ' to listOf("መ", "ሙ", "ሚ", "ማ", "ሜ", "ም", "ሞ"),
-        'ሠ' to listOf("ሠ", "ሡ", "ሢ", "ሤ", "ሤ", "ሥ", "ሦ"),
+        'ሠ' to listOf("ሠ", "ሡ", "ሢ", "ሣ", "ሤ", "ሥ", "ሦ"),
         'ረ' to listOf("ረ", "ሩ", "ሪ", "ራ", "ሬ", "ር", "ሮ"),
         'ሰ' to listOf("ሰ", "ሱ", "ሲ", "ሳ", "ሴ", "ስ", "ሶ"),
         'ሸ' to listOf("ሸ", "ሹ", "ሺ", "ሻ", "ሼ", "ሽ", "ሾ"),
@@ -65,7 +65,31 @@ class GeezInputMethodService : InputMethodService() {
         'ፐ' to listOf("ፐ", "ፑ", "ፒ", "ፓ", "ፔ", "ፕ", "ፖ")
     )
 
-    // QWERTY (ቀወረተ) mapping to base Geez characters
+    // Lookup from any character in a family back to its 7 forms
+    private val charToFamily: Map<String, List<String>> by lazy {
+        val map = mutableMapOf<String, List<String>>()
+        for ((_, forms) in fidelFamilies) {
+            for (f in forms) {
+                map[f] = forms
+            }
+        }
+        map
+    }
+
+    // Phonetic / Latin typing support (e.g., h + a -> ሀ, z + a -> ዛ, r + d -> ርድ)
+    private val latinToBase: Map<String, Char> = mapOf(
+        "q" to 'ቀ', "w" to 'ወ', "e" to 'አ', "r" to 'ረ', "t" to 'ተ',
+        "y" to 'የ', "u" to 'ኡ', "i" to 'ኢ', "o" to 'ኦ', "p" to 'ፐ',
+        "a" to 'አ', "s" to 'ሰ', "d" to 'ደ', "f" to 'ፈ', "g" to 'ገ',
+        "h" to 'ሀ', "j" to 'ጀ', "k" to 'ከ', "l" to 'ለ', "z" to 'ዘ',
+        "x" to 'ሸ', "c" to 'ቸ', "v" to 'ቨ', "b" to 'በ', "n" to 'ነ', "m" to 'መ'
+    )
+
+    private val vowelSuffixToIndex: Map<String, Int> = mapOf(
+        "e" to 0, "a" to 3, "u" to 1, "i" to 2, "o" to 6
+    )
+
+    // QWERTY (ቀወረተ) rows
     private val qwertyGeezRows: List<List<Char>> = listOf(
         listOf('ቀ', 'ወ', 'ዐ', 'ረ', 'ተ', 'የ', 'ኡ', 'ኢ', 'አ', 'ፐ'),
         listOf('አ', 'ሰ', 'ደ', 'ፈ', 'ገ', 'ሀ', 'ጀ', 'ከ', 'ለ'),
@@ -119,7 +143,6 @@ class GeezInputMethodService : InputMethodService() {
             val tv = createKeyView(n, "#E5A93C", 14f)
             tv.setOnClickListener {
                 commitText(n)
-                hideVowelBar()
             }
             val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
             params.setMargins(2, 0, 2, 0)
@@ -129,7 +152,6 @@ class GeezInputMethodService : InputMethodService() {
 
     private fun setupControls(root: View) {
         root.findViewById<TextView>(R.id.btnLayoutMenu).setOnClickListener {
-            // Cycle through available layouts cleanly
             currentMode = when (currentMode) {
                 LayoutMode.QWERTY_GEEZ -> LayoutMode.SIMPLE_GEEZ
                 LayoutMode.SIMPLE_GEEZ -> LayoutMode.ENGLISH_QWERTY
@@ -161,22 +183,19 @@ class GeezInputMethodService : InputMethodService() {
 
         root.findViewById<TextView>(R.id.btnColon).setOnClickListener {
             commitText("፡")
-            hideVowelBar()
         }
 
         root.findViewById<TextView>(R.id.btnPeriod).setOnClickListener {
             commitText("።")
-            hideVowelBar()
         }
 
         root.findViewById<TextView>(R.id.btnSpace).setOnClickListener {
             commitText(" ")
-            hideVowelBar()
         }
 
         root.findViewById<TextView>(R.id.btnBackspace).setOnClickListener {
             currentInputConnection?.deleteSurroundingText(1, 0)
-            hideVowelBar()
+            updateVowelBarFromCursor()
         }
 
         root.findViewById<TextView>(R.id.btnEnter).setOnClickListener {
@@ -187,12 +206,10 @@ class GeezInputMethodService : InputMethodService() {
             } else {
                 commitText("\n")
             }
-            hideVowelBar()
         }
     }
 
     private fun refreshKeyboard() {
-        hideVowelBar()
         keysContainer.removeAllViews()
 
         val orderText = if (sadisMode) "ሳድስ" else "ሀግእ"
@@ -207,14 +224,15 @@ class GeezInputMethodService : InputMethodService() {
         when (currentMode) {
             LayoutMode.QWERTY_GEEZ -> renderGeezRows(qwertyGeezRows)
             LayoutMode.SIMPLE_GEEZ -> renderGeezRows(simpleGeezRows)
-            LayoutMode.ENGLISH_QWERTY -> renderTextRows(englishQwertyRows, "#FFFFFF")
-            LayoutMode.ENGLISH_ABCDEF -> renderTextRows(englishAbcdefRows, "#FFFFFF")
-            LayoutMode.SYMBOLS -> renderTextRows(symbolRows, "#E5A93C")
+            LayoutMode.ENGLISH_QWERTY -> renderEnglishRows(englishQwertyRows)
+            LayoutMode.ENGLISH_ABCDEF -> renderEnglishRows(englishAbcdefRows)
+            LayoutMode.SYMBOLS -> renderSymbolRows(symbolRows)
         }
+        updateVowelBarFromCursor()
     }
 
     private fun renderGeezRows(rows: List<List<Char>>) {
-        val formIndex = if (sadisMode) 5 else 0 // 5 = ሳድስ (6th), 0 = ሀግእ (1st)
+        val formIndex = if (sadisMode) 5 else 0
         for (row in rows) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -242,7 +260,7 @@ class GeezInputMethodService : InputMethodService() {
         }
     }
 
-    private fun renderTextRows(rows: List<List<String>>, textColorHex: String) {
+    private fun renderEnglishRows(rows: List<List<String>>) {
         for (row in rows) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -253,7 +271,62 @@ class GeezInputMethodService : InputMethodService() {
             }
 
             for (keyText in row) {
-                val tv = createKeyView(keyText, textColorHex, 16f)
+                val tv = createKeyView(keyText, "#FFFFFF", 16f)
+                tv.setOnClickListener {
+                    handlePhoneticOrEnglishKey(keyText)
+                }
+
+                val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                params.setMargins(2, 0, 2, 0)
+                rowLayout.addView(tv, params)
+            }
+            keysContainer.addView(rowLayout)
+        }
+    }
+
+    private fun handlePhoneticOrEnglishKey(keyText: String) {
+        val ic = currentInputConnection ?: return
+        val prevChar = ic.getTextBeforeCursor(1, 0)?.toString()
+
+        // If previous char is a Geez character and current key is a vowel (a, e, i, o, u), apply vowel order
+        val vowelIdx = vowelSuffixToIndex[keyText.lowercase()]
+        if (prevChar != null && vowelIdx != null && charToFamily.containsKey(prevChar)) {
+            val family = charToFamily[prevChar]!!
+            val updated = family.getOrElse(vowelIdx) { family.first() }
+            ic.deleteSurroundingText(1, 0)
+            ic.commitText(updated, 1)
+            showVowelBar(family)
+            return
+        }
+
+        // Convert Latin letter to Geez consonant/base character
+        val mappedBase = latinToBase[keyText.lowercase()]
+        if (mappedBase != null) {
+            val family = fidelFamilies[mappedBase]
+            val initialChar = if (family != null) {
+                family.getOrElse(if (sadisMode) 5 else 0) { family.first() }
+            } else {
+                mappedBase.toString()
+            }
+            ic.commitText(initialChar, 1)
+            if (family != null) showVowelBar(family)
+        } else {
+            ic.commitText(keyText, 1)
+        }
+    }
+
+    private fun renderSymbolRows(rows: List<List<String>>) {
+        for (row in rows) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(44)
+                ).apply { setMargins(0, 2, 0, 2) }
+            }
+
+            for (keyText in row) {
+                val tv = createKeyView(keyText, "#E5A93C", 16f)
                 tv.setOnClickListener {
                     commitText(keyText)
                 }
@@ -263,6 +336,16 @@ class GeezInputMethodService : InputMethodService() {
                 rowLayout.addView(tv, params)
             }
             keysContainer.addView(rowLayout)
+        }
+    }
+
+    private fun updateVowelBarFromCursor() {
+        val prev = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString()
+        val family = if (prev != null) charToFamily[prev] else null
+        if (family != null) {
+            showVowelBar(family)
+        } else {
+            hideVowelBar()
         }
     }
 
@@ -281,10 +364,9 @@ class GeezInputMethodService : InputMethodService() {
                     cornerRadius = dp(6).toFloat()
                 }
                 setOnClickListener {
-                    // Replace the previous single character with the selected vowel form
                     currentInputConnection?.deleteSurroundingText(1, 0)
                     commitText(form)
-                    hideVowelBar()
+                    showVowelBar(forms)
                 }
             }
             val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
