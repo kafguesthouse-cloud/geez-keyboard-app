@@ -12,6 +12,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -100,10 +101,6 @@ class GeezInputMethodService : InputMethodService() {
         map
     }
 
-    // Matches reference layout:
-    // Row 1: Q(ቊ), W(ው), E( ), R(ር), T(ጥ), Y( ), U( ), I( ), O( ), P(ጰ)
-    // Row 2: A( ), S(ድ), D( ), F( ), G( ), H( ), J( ), K( ), L( ), ie(ህ), ?(?)
-    // Row 3: ^(shift/alt), Z(ዡ), X(ዐ), C(ጮ), V(ዤ), B(ብ), N(ኝ), M(ም), ⌫(single delete on right)
     private val qwertyPhoneticRows: List<List<Triple<String, String, Char>>> = listOf(
         listOf(
             Triple("Q", "ቊ", 'ቀ'),
@@ -143,7 +140,6 @@ class GeezInputMethodService : InputMethodService() {
         )
     )
 
-    // Extra characters shown in top bar when "^" arrow is toggled (matching reference top strip)
     private val expandedTopStripChars = listOf("ቊ", "ቈ", "ቌ", "ቍ", "቏", "ኊ", "ኍ", "ኯ", "ኰ", "ጒ")
 
     private val simpleGeezRows: List<List<Char>> = listOf(
@@ -202,7 +198,6 @@ class GeezInputMethodService : InputMethodService() {
         btnModeToggle = inflated.findViewById(R.id.btnModeToggle)
         btnSpace = inflated.findViewById(R.id.btnSpace)
 
-        // Hide duplicate bottom backspace so delete button only appears once on the right of row 3
         inflated.findViewById<View?>(R.id.btnBackspace)?.visibility = View.GONE
 
         vowelBar.layoutParams = vowelBar.layoutParams.apply {
@@ -356,8 +351,8 @@ class GeezInputMethodService : InputMethodService() {
                 cornerRadius = dp(6).toFloat()
                 setStroke(dp(1), Color.parseColor("#3E444E"))
             }
-            setOnClickListener {
-                performFeedback(it)
+            setOnClickListener { v ->
+                performFeedback(v)
                 onClick()
             }
         }
@@ -374,8 +369,8 @@ class GeezInputMethodService : InputMethodService() {
                 cornerRadius = dp(6).toFloat()
                 setStroke(dp(1), Color.parseColor("#3E444E"))
             }
-            setOnClickListener {
-                performFeedback(it)
+            setOnClickListener { v ->
+                performFeedback(v)
                 onClick()
             }
         }
@@ -422,13 +417,13 @@ class GeezInputMethodService : InputMethodService() {
             val n = nums[i]
             val gn = geezNums[i]
             val tv = createKeyView(n, "#E5A93C", 15f)
-            tv.setOnClickListener {
-                performFeedback(it)
+            tv.setOnClickListener { v ->
+                performFeedback(v)
                 commitText(n)
                 lastLatinChar = null
             }
-            tv.setOnLongClickListener {
-                performFeedback(it)
+            tv.setOnLongClickListener { v ->
+                performFeedback(v)
                 commitText(gn)
                 lastLatinChar = null
                 true
@@ -440,27 +435,27 @@ class GeezInputMethodService : InputMethodService() {
     }
 
     private fun setupControls(root: View) {
-        root.findViewById<TextView>(R.id.btnLayoutMenu).setOnClickListener {
-            performFeedback(it)
+        root.findViewById<TextView>(R.id.btnLayoutMenu).setOnClickListener { v ->
+            performFeedback(v)
             showLayoutPickerOverlay()
         }
 
-        btnModeToggle.setOnClickListener {
-            performFeedback(it)
+        btnModeToggle.setOnClickListener { v ->
+            performFeedback(v)
             sadisMode = !sadisMode
             btnModeToggle.text = if (sadisMode) "ሳድስ" else "ሀግእ"
             refreshKeyboard()
         }
 
-        root.findViewById<TextView>(R.id.btnSymbols).setOnClickListener {
-            performFeedback(it)
+        root.findViewById<TextView>(R.id.btnSymbols).setOnClickListener { v ->
+            performFeedback(v)
             currentMode = if (currentMode == LayoutMode.EMOJI) LayoutMode.QWERTY_GEEZ else LayoutMode.EMOJI
             lastLatinChar = null
             refreshKeyboard()
         }
 
-        root.findViewById<TextView>(R.id.btnLangSwitch).setOnClickListener {
-            performFeedback(it)
+        root.findViewById<TextView>(R.id.btnLangSwitch).setOnClickListener { v ->
+            performFeedback(v)
             currentMode = when (currentMode) {
                 LayoutMode.QWERTY_GEEZ, LayoutMode.SIMPLE_GEEZ, LayoutMode.EMOJI -> LayoutMode.ENGLISH_QWERTY
                 LayoutMode.ENGLISH_QWERTY -> LayoutMode.QWERTY_GEEZ
@@ -469,26 +464,26 @@ class GeezInputMethodService : InputMethodService() {
             refreshKeyboard()
         }
 
-        root.findViewById<TextView>(R.id.btnColon).setOnClickListener {
-            performFeedback(it)
+        root.findViewById<TextView>(R.id.btnColon).setOnClickListener { v ->
+            performFeedback(v)
             commitText("፡")
             lastLatinChar = null
         }
 
-        root.findViewById<TextView>(R.id.btnPeriod).setOnClickListener {
-            performFeedback(it)
+        root.findViewById<TextView>(R.id.btnPeriod).setOnClickListener { v ->
+            performFeedback(v)
             commitText("።")
             lastLatinChar = null
         }
 
-        btnSpace.setOnClickListener {
-            performFeedback(it)
+        btnSpace.setOnClickListener { v ->
+            performFeedback(v)
             commitText(" ")
             lastLatinChar = null
         }
 
-        root.findViewById<TextView>(R.id.btnEnter).setOnClickListener {
-            performFeedback(it)
+        root.findViewById<TextView>(R.id.btnEnter).setOnClickListener { v ->
+            performFeedback(v)
             val ic = currentInputConnection ?: return@setOnClickListener
             val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
             if (action != 0 && action != EditorInfo.IME_ACTION_NONE) {
@@ -535,7 +530,6 @@ class GeezInputMethodService : InputMethodService() {
         }
     }
 
-    // Shows the top bar with the extra characters when "^" is tapped (matching reference image)
     private fun showExpandedTopStrip() {
         vowelBar.removeAllViews()
         vowelBar.visibility = View.VISIBLE
@@ -546,8 +540,8 @@ class GeezInputMethodService : InputMethodService() {
                 setTextColor(Color.parseColor("#E5A93C"))
                 textSize = 18f
                 gravity = Gravity.CENTER
-                setOnClickListener {
-                    performFeedback(it)
+                setOnClickListener { v ->
+                    performFeedback(v)
                     commitText(ch)
                     charToFamily[ch]?.let { showVowelBar(it) }
                 }
@@ -572,8 +566,8 @@ class GeezInputMethodService : InputMethodService() {
             for ((hint, shownGlyph, baseChar) in row) {
                 if (hint == "⌫") {
                     val delView = createKeyView("⌫", "#E5A93C", 18f)
-                    delView.setOnClickListener {
-                        performFeedback(it)
+                    delView.setOnClickListener { v ->
+                        performFeedback(v)
                         performBackspace()
                     }
                     delView.setOnTouchListener { v, event ->
@@ -604,13 +598,13 @@ class GeezInputMethodService : InputMethodService() {
                     val arrowLabel = if (altVariantsExpanded) "⌄" else "^"
                     val arrowColor = if (altVariantsExpanded || sadisMode) "#E5A93C" else "#FFFFFF"
                     val arrowView = createKeyView(arrowLabel, arrowColor, 18f)
-                    arrowView.setOnClickListener {
-                        performFeedback(it)
+                    arrowView.setOnClickListener { v ->
+                        performFeedback(v)
                         altVariantsExpanded = !altVariantsExpanded
                         refreshKeyboard()
                     }
-                    arrowView.setOnLongClickListener {
-                        performFeedback(it)
+                    arrowView.setOnLongClickListener { v ->
+                        performFeedback(v)
                         sadisMode = !sadisMode
                         btnModeToggle.text = if (sadisMode) "ሳድስ" else "ሀግእ"
                         refreshKeyboard()
@@ -624,8 +618,8 @@ class GeezInputMethodService : InputMethodService() {
 
                 if (hint == "ie") {
                     val ieView = createTopCornerHintKeyView("ህ", "ie")
-                    ieView.setOnClickListener {
-                        performFeedback(it)
+                    ieView.setOnClickListener { v ->
+                        performFeedback(v)
                         applySadisToPreviousChar()
                     }
                     val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
@@ -636,8 +630,8 @@ class GeezInputMethodService : InputMethodService() {
 
                 if (hint == "?") {
                     val qView = createKeyView("?", "#FFFFFF", 18f)
-                    qView.setOnClickListener {
-                        performFeedback(it)
+                    qView.setOnClickListener { v ->
+                        performFeedback(v)
                         commitText("?")
                         lastLatinChar = null
                     }
@@ -660,15 +654,15 @@ class GeezInputMethodService : InputMethodService() {
 
                 val tv = createTopCornerHintKeyView(displayChar, hint)
 
-                tv.setOnClickListener {
-                    performFeedback(it)
+                tv.setOnClickListener { v ->
+                    performFeedback(v)
                     val latinLower = hint.lowercase().first()
                     val fallbackChar = if (displayChar.isNotEmpty()) displayChar else forms.getOrElse(defaultIdx) { forms.first() }
                     handlePhoneticKey(latinLower, fallbackChar, forms)
                 }
 
-                tv.setOnLongClickListener {
-                    performFeedback(it)
+                tv.setOnLongClickListener { v ->
+                    performFeedback(v)
                     val rabis = forms.getOrElse(3) { if (displayChar.isNotEmpty()) displayChar else forms.first() }
                     commitText(rabis)
                     showVowelBar(forms)
@@ -767,14 +761,14 @@ class GeezInputMethodService : InputMethodService() {
                 val displayChar = forms.getOrElse(formIndex) { forms.first() }
                 val tv = createKeyView(displayChar, "#FFFFFF", 19f)
 
-                tv.setOnClickListener {
-                    performFeedback(it)
+                tv.setOnClickListener { v ->
+                    performFeedback(v)
                     commitText(displayChar)
                     showVowelBar(forms)
                 }
 
-                tv.setOnLongClickListener {
-                    performFeedback(it)
+                tv.setOnLongClickListener { v ->
+                    performFeedback(v)
                     val rabis = forms.getOrElse(3) { displayChar }
                     commitText(rabis)
                     showVowelBar(forms)
@@ -805,8 +799,8 @@ class GeezInputMethodService : InputMethodService() {
                         val shiftLabel = if (isCapsLock) "⇪" else "⇧"
                         val shiftColor = if (isShiftOn || isCapsLock) "#E5A93C" else "#FFFFFF"
                         val tv = createKeyView(shiftLabel, shiftColor, 19f)
-                        tv.setOnClickListener {
-                            performFeedback(it)
+                        tv.setOnClickListener { v ->
+                            performFeedback(v)
                             val now = System.currentTimeMillis()
                             if (now - lastShiftClickTime < 350) {
                                 isCapsLock = !isCapsLock
@@ -828,8 +822,8 @@ class GeezInputMethodService : InputMethodService() {
                     }
                     "DEL" -> {
                         val tv = createKeyView("⌫", "#E5A93C", 18f)
-                        tv.setOnClickListener {
-                            performFeedback(it)
+                        tv.setOnClickListener { v ->
+                            performFeedback(v)
                             performBackspace()
                         }
                         val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.3f)
@@ -839,16 +833,16 @@ class GeezInputMethodService : InputMethodService() {
                     else -> {
                         val displayed = if (isShiftOn || isCapsLock) keyText.uppercase() else keyText.lowercase()
                         val tv = createKeyView(displayed, "#FFFFFF", 18f)
-                        tv.setOnClickListener {
-                            performFeedback(it)
+                        tv.setOnClickListener { v ->
+                            performFeedback(v)
                             commitText(displayed)
                             if (isShiftOn && !isCapsLock) {
                                 isShiftOn = false
                                 refreshKeyboard()
                             }
                         }
-                        tv.setOnLongClickListener {
-                            performFeedback(it)
+                        tv.setOnLongClickListener { v ->
+                            performFeedback(v)
                             commitText(keyText.uppercase())
                             true
                         }
@@ -874,8 +868,8 @@ class GeezInputMethodService : InputMethodService() {
 
             for (keyText in row) {
                 val tv = createKeyView(keyText, "#E5A93C", 18f)
-                tv.setOnClickListener {
-                    performFeedback(it)
+                tv.setOnClickListener { v ->
+                    performFeedback(v)
                     commitText(keyText)
                 }
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
@@ -944,8 +938,8 @@ class GeezInputMethodService : InputMethodService() {
                 setTextColor(Color.parseColor("#E5A93C"))
                 textSize = 18f
                 gravity = Gravity.CENTER
-                setOnClickListener {
-                    performFeedback(it)
+                setOnClickListener { v ->
+                    performFeedback(v)
                     currentInputConnection?.deleteSurroundingText(1, 0)
                     commitText(form)
                     showVowelBar(forms)
@@ -980,7 +974,7 @@ class GeezInputMethodService : InputMethodService() {
 
     private fun performFeedback(view: View) {
         if (hapticEnabled) {
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
     }
 
