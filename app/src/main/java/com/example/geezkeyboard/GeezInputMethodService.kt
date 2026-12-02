@@ -1,110 +1,322 @@
 package com.example.geezkeyboard
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
-import android.os.Build
-import android.view.KeyEvent
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.widget.Button
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import android.widget.LinearLayout
+import android.widget.TextView
 
 class GeezInputMethodService : InputMethodService() {
 
-    private val geezOrders: Map<Int, List<String>> = mapOf(
-        R.id.key_ha to listOf("ሀ", "ሁ", "ሂ", "ሃ", "ሄ", "ህ", "ሆ"),
-        R.id.key_le to listOf("ለ", "ሉ", "ሊ", "ላ", "ሌ", "ል", "ሎ"),
-        R.id.key_hha to listOf("ሐ", "ሑ", "ሒ", "ሓ", "ሔ", "ሕ", "ሐ"),
-        R.id.key_me to listOf("መ", "ሙ", "ሚ", "ማ", "ሜ", "ም", "ሞ"),
-        R.id.key_se to listOf("ሠ", "ሡ", "ሢ", "ሤ", "ሤ", "ሥ", "ሡ"),
-        R.id.key_re to listOf("ረ", "ሩ", "ሪ", "ራ", "ሬ", "ር", "ሮ"),
-        R.id.key_sa to listOf("ሰ", "ሱ", "ሲ", "ሳ", "ሴ", "ስ", "ሶ"),
-        R.id.key_sha to listOf("ሸ", "ሹ", "ሺ", "ሻ", "ሼ", "ሽ", "ሾ")
+    private enum class LayoutMode {
+        QWERTY_GEEZ,
+        SIMPLE_GEEZ,
+        ENGLISH_QWERTY,
+        ENGLISH_ABCDEF,
+        SYMBOLS
+    }
+
+    private var currentMode = LayoutMode.QWERTY_GEEZ
+    private var sadisMode = false // false = ሀግእ (1st order), true = ሳድስ (6th order)
+
+    private lateinit var vowelBar: LinearLayout
+    private lateinit var numberRow: LinearLayout
+    private lateinit var keysContainer: LinearLayout
+    private lateinit var tvCurrentLayoutLabel: TextView
+    private lateinit var btnModeToggle: TextView
+
+    // Full Geez fidel families (7 orders each: 1st, 2nd, 3rd, 4th, 5th, 6th, 7th)
+    private val fidelFamilies: Map<Char, List<String>> = mapOf(
+        'ሀ' to listOf("ሀ", "ሁ", "ሂ", "ሃ", "ሄ", "ህ", "ሆ"),
+        'ለ' to listOf("ለ", "ሉ", "ሊ", "ላ", "ሌ", "ል", "ሎ"),
+        'ሐ' to listOf("ሐ", "ሑ", "ሒ", "ሓ", "ሔ", "ሕ", "齁".replace("齁", "ሗ")),
+        'መ' to listOf("መ", "ሙ", "ሚ", "ማ", "ሜ", "ም", "ሞ"),
+        'ሠ' to listOf("ሠ", "ሡ", "ሢ", "ሤ", "ሤ", "ሥ", "ሦ"),
+        'ረ' to listOf("ረ", "ሩ", "ሪ", "ራ", "ሬ", "ር", "ሮ"),
+        'ሰ' to listOf("ሰ", "ሱ", "ሲ", "ሳ", "ሴ", "ስ", "ሶ"),
+        'ሸ' to listOf("ሸ", "ሹ", "ሺ", "ሻ", "ሼ", "ሽ", "ሾ"),
+        'ቀ' to listOf("ቀ", "ቁ", "ቂ", "ቃ", "ቄ", "ቅ", "ቆ"),
+        'በ' to listOf("በ", "ቡ", "ቢ", "ባ", "ቤ", "ብ", "ቦ"),
+        'ተ' to listOf("ተ", "ቱ", "ቲ", "ታ", "ቴ", "ት", "ቶ"),
+        'ቸ' to listOf("ቸ", "ቹ", "ቺ", "ቻ", "ቼ", "ች", "ቾ"),
+        'ኀ' to listOf("ኀ", "ኁ", "ኂ", "ኃ", "ኄ", "ኅ", "ኆ"),
+        'ነ' to listOf("ነ", "ኑ", "ኒ", "ና", "ኔ", "ን", "ኖ"),
+        'ኘ' to listOf("ኘ", "ኙ", "ኚ", "ኛ", "ኜ", "ኝ", "ኞ"),
+        'አ' to listOf("አ", "ኡ", "ኢ", "ኣ", "ኤ", "እ", "ኦ"),
+        'ከ' to listOf("ከ", "ኩ", "ኪ", "ካ", "ኬ", "ክ", "ኮ"),
+        'ኸ' to listOf("ኸ", "ኹ", "ኺ", "ኻ", "ኼ", "ኽ", "ኾ"),
+        'ወ' to listOf("ወ", "ዉ", "ዊ", "ዋ", "ዌ", "ው", "ዎ"),
+        'ዐ' to listOf("ዐ", "ዑ", "ዒ", "ዓ", "ዔ", "ዕ", "ዖ"),
+        'ዘ' to listOf("ዘ", "ዙ", "ዚ", "ዛ", "ዜ", "ዝ", "ዞ"),
+        'ዠ' to listOf("ዠ", "ዡ", "ዢ", "ዣ", "ዤ", "ዥ", "ዦ"),
+        'የ' to listOf("የ", "ዩ", "ዪ", "ያ", "ዬ", "ይ", "ዮ"),
+        'ደ' to listOf("ደ", "ዱ", "ዲ", "ዳ", "ዴ", "ድ", "ዶ"),
+        'ጀ' to listOf("ጀ", "ጁ", "ጂ", "ጃ", "ጄ", "ጅ", "ጆ"),
+        'ገ' to listOf("ገ", "ጉ", "ጊ", "ጋ", "ጌ", "ግ", "ጎ"),
+        'ጠ' to listOf("ጠ", "ጡ", "ጢ", "ጣ", "ጤ", "ጥ", "ጦ"),
+        'ጨ' to listOf("ጨ", "ጩ", "ጪ", "ጫ", "ጬ", "ጭ", "ጮ"),
+        'ጰ' to listOf("ጰ", "ጱ", "ጲ", "ጳ", "ጴ", "ጵ", "ጶ"),
+        'ጸ' to listOf("ጸ", "ጹ", "ጺ", "ጻ", "ጼ", "ጽ", "ጾ"),
+        'ፀ' to listOf("ፀ", "ፁ", "ፂ", "ፃ", "ፄ", "ፅ", "ፆ"),
+        'ፈ' to listOf("ፈ", "ፉ", "ፊ", "ፋ", "ፌ", "ፍ", "ፎ"),
+        'ፐ' to listOf("ፐ", "ፑ", "ፒ", "ፓ", "ፔ", "ፕ", "ፖ")
     )
 
-    private lateinit var vowelButtons: List<Button>
+    // QWERTY (ቀወረተ) mapping to base Geez characters
+    private val qwertyGeezRows: List<List<Char>> = listOf(
+        listOf('ቀ', 'ወ', 'ዐ', 'ረ', 'ተ', 'የ', 'ኡ', 'ኢ', 'አ', 'ፐ'),
+        listOf('አ', 'ሰ', 'ደ', 'ፈ', 'ገ', 'ሀ', 'ጀ', 'ከ', 'ለ'),
+        listOf('ዘ', 'ዠ', 'ቸ', 'ሸ', 'በ', 'ነ', 'ኘ', 'መ')
+    )
+
+    // SIMPLE (ሀለሐመ) rows
+    private val simpleGeezRows: List<List<Char>> = listOf(
+        listOf('ሀ', 'ለ', 'ሐ', 'መ', 'ሠ', 'ረ', 'ሰ', 'ሸ', 'ቀ', 'በ'),
+        listOf('ተ', 'ቸ', 'ኀ', 'ነ', 'ኘ', 'አ', 'ከ', 'ኸ', 'ወ', 'ዐ'),
+        listOf('ዘ', 'ዠ', 'የ', 'ደ', 'ጀ', 'ገ', 'ጠ', 'ጨ', 'ጰ', 'ጸ'),
+        listOf('ፀ', 'ፈ', 'ፐ')
+    )
+
+    private val englishQwertyRows: List<List<String>> = listOf(
+        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+        listOf("z", "x", "c", "v", "b", "n", "m")
+    )
+
+    private val englishAbcdefRows: List<List<String>> = listOf(
+        listOf("a", "b", "c", "d", "e", "f", "g", "h", "i", "j"),
+        listOf("k", "l", "m", "n", "o", "p", "q", "r", "s"),
+        listOf("t", "u", "v", "w", "x", "y", "z")
+    )
+
+    private val symbolRows: List<List<String>> = listOf(
+        listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")"),
+        listOf("።", "፣", "፤", "፡", "፦", "?", "/", "-", "+", "="),
+        listOf("\"", "'", ":", ";", "<", ">", "[", "]", "{", "}")
+    )
 
     override fun onCreateInputView(): View {
-        val view = layoutInflater.inflate(R.layout.keyboard_view, null)
+        val root = layoutInflater.inflate(R.layout.keyboard_view, null)
+        vowelBar = root.findViewById(R.id.vowelBar)
+        numberRow = root.findViewById(R.id.numberRow)
+        keysContainer = root.findViewById(R.id.keysContainer)
+        tvCurrentLayoutLabel = root.findViewById(R.id.tvCurrentLayoutLabel)
+        btnModeToggle = root.findViewById(R.id.btnModeToggle)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                v.setPadding(
-                    v.paddingLeft,
-                    v.paddingTop,
-                    v.paddingRight,
-                    systemBars.bottom.coerceAtLeast(12)
-                )
-                insets
+        setupNumberRow()
+        setupControls(root)
+        refreshKeyboard()
+        return root
+    }
+
+    private fun setupNumberRow() {
+        numberRow.removeAllViews()
+        val nums = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        for (n in nums) {
+            val tv = createKeyView(n, "#E5A93C", 14f)
+            tv.setOnClickListener {
+                commitText(n)
+                hideVowelBar()
             }
+            val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            params.setMargins(2, 0, 2, 0)
+            numberRow.addView(tv, params)
         }
+    }
 
-        vowelButtons = listOf(
-            view.findViewById(R.id.v0),
-            view.findViewById(R.id.v1),
-            view.findViewById(R.id.v2),
-            view.findViewById(R.id.v3),
-            view.findViewById(R.id.v4),
-            view.findViewById(R.id.v5),
-            view.findViewById(R.id.v6)
-        )
-
-        geezOrders.forEach { (buttonId, forms) ->
-            view.findViewById<Button>(buttonId)?.setOnClickListener {
-                showVowelForms(forms)
+    private fun setupControls(root: View) {
+        root.findViewById<TextView>(R.id.btnLayoutMenu).setOnClickListener {
+            // Cycle through available layouts cleanly
+            currentMode = when (currentMode) {
+                LayoutMode.QWERTY_GEEZ -> LayoutMode.SIMPLE_GEEZ
+                LayoutMode.SIMPLE_GEEZ -> LayoutMode.ENGLISH_QWERTY
+                LayoutMode.ENGLISH_QWERTY -> LayoutMode.ENGLISH_ABCDEF
+                LayoutMode.ENGLISH_ABCDEF -> LayoutMode.QWERTY_GEEZ
+                LayoutMode.SYMBOLS -> LayoutMode.QWERTY_GEEZ
             }
+            refreshKeyboard()
         }
 
-        view.findViewById<Button>(R.id.key_space)?.setOnClickListener {
-            currentInputConnection?.commitText(" ", 1)
-            clearVowelForms()
+        btnModeToggle.setOnClickListener {
+            sadisMode = !sadisMode
+            btnModeToggle.text = if (sadisMode) "ሳድስ" else "ሀግእ"
+            refreshKeyboard()
         }
 
-        view.findViewById<Button>(R.id.key_backspace)?.setOnClickListener {
+        root.findViewById<TextView>(R.id.btnSymbols).setOnClickListener {
+            currentMode = if (currentMode == LayoutMode.SYMBOLS) LayoutMode.QWERTY_GEEZ else LayoutMode.SYMBOLS
+            refreshKeyboard()
+        }
+
+        root.findViewById<TextView>(R.id.btnLangSwitch).setOnClickListener {
+            currentMode = when (currentMode) {
+                LayoutMode.QWERTY_GEEZ, LayoutMode.SIMPLE_GEEZ, LayoutMode.SYMBOLS -> LayoutMode.ENGLISH_QWERTY
+                LayoutMode.ENGLISH_QWERTY, LayoutMode.ENGLISH_ABCDEF -> LayoutMode.QWERTY_GEEZ
+            }
+            refreshKeyboard()
+        }
+
+        root.findViewById<TextView>(R.id.btnColon).setOnClickListener {
+            commitText("፡")
+            hideVowelBar()
+        }
+
+        root.findViewById<TextView>(R.id.btnPeriod).setOnClickListener {
+            commitText("።")
+            hideVowelBar()
+        }
+
+        root.findViewById<TextView>(R.id.btnSpace).setOnClickListener {
+            commitText(" ")
+            hideVowelBar()
+        }
+
+        root.findViewById<TextView>(R.id.btnBackspace).setOnClickListener {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+            hideVowelBar()
+        }
+
+        root.findViewById<TextView>(R.id.btnEnter).setOnClickListener {
             val ic = currentInputConnection ?: return@setOnClickListener
-            val selected = ic.getSelectedText(0)
-            if (!selected.isNullOrEmpty()) {
-                ic.commitText("", 1)
-            } else {
-                ic.deleteSurroundingText(1, 0)
-            }
-            clearVowelForms()
-        }
-
-        view.findViewById<Button>(R.id.key_enter)?.setOnClickListener {
-            val ic = currentInputConnection ?: return@setOnClickListener
-            val info = currentInputEditorInfo
-            val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
-            if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
+            if (action != 0 && action != EditorInfo.IME_ACTION_NONE) {
                 ic.performEditorAction(action)
             } else {
-                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                commitText("\n")
             }
-            clearVowelForms()
+            hideVowelBar()
         }
-
-        return view
     }
 
-    private fun showVowelForms(forms: List<String>) {
-        vowelButtons.forEachIndexed { index, button ->
-            val glyph = forms.getOrElse(index) { "" }
-            button.text = glyph
-            button.setOnClickListener {
-                if (glyph.isNotEmpty()) {
-                    currentInputConnection?.commitText(glyph, 1)
+    private fun refreshKeyboard() {
+        hideVowelBar()
+        keysContainer.removeAllViews()
+
+        val orderText = if (sadisMode) "ሳድስ" else "ሀግእ"
+        tvCurrentLayoutLabel.text = when (currentMode) {
+            LayoutMode.QWERTY_GEEZ -> "QWERTY ($orderText)"
+            LayoutMode.SIMPLE_GEEZ -> "SIMPLE ($orderText)"
+            LayoutMode.ENGLISH_QWERTY -> "ENGLISH QWERTY"
+            LayoutMode.ENGLISH_ABCDEF -> "ENGLISH ABCDEF"
+            LayoutMode.SYMBOLS -> "SYMBOLS (?12)"
+        }
+
+        when (currentMode) {
+            LayoutMode.QWERTY_GEEZ -> renderGeezRows(qwertyGeezRows)
+            LayoutMode.SIMPLE_GEEZ -> renderGeezRows(simpleGeezRows)
+            LayoutMode.ENGLISH_QWERTY -> renderTextRows(englishQwertyRows, "#FFFFFF")
+            LayoutMode.ENGLISH_ABCDEF -> renderTextRows(englishAbcdefRows, "#FFFFFF")
+            LayoutMode.SYMBOLS -> renderTextRows(symbolRows, "#E5A93C")
+        }
+    }
+
+    private fun renderGeezRows(rows: List<List<Char>>) {
+        val formIndex = if (sadisMode) 5 else 0 // 5 = ሳድስ (6th), 0 = ሀግእ (1st)
+        for (row in rows) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(44)
+                ).apply { setMargins(0, 2, 0, 2) }
+            }
+
+            for (baseChar in row) {
+                val forms = fidelFamilies[baseChar] ?: listOf(baseChar.toString())
+                val displayChar = forms.getOrElse(formIndex) { forms.first() }
+                val tv = createKeyView(displayChar, "#FFFFFF", 17f)
+
+                tv.setOnClickListener {
+                    commitText(displayChar)
+                    showVowelBar(forms)
                 }
-                clearVowelForms()
+
+                val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                params.setMargins(2, 0, 2, 0)
+                rowLayout.addView(tv, params)
+            }
+            keysContainer.addView(rowLayout)
+        }
+    }
+
+    private fun renderTextRows(rows: List<List<String>>, textColorHex: String) {
+        for (row in rows) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(44)
+                ).apply { setMargins(0, 2, 0, 2) }
+            }
+
+            for (keyText in row) {
+                val tv = createKeyView(keyText, textColorHex, 16f)
+                tv.setOnClickListener {
+                    commitText(keyText)
+                }
+
+                val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                params.setMargins(2, 0, 2, 0)
+                rowLayout.addView(tv, params)
+            }
+            keysContainer.addView(rowLayout)
+        }
+    }
+
+    private fun showVowelBar(forms: List<String>) {
+        vowelBar.removeAllViews()
+        vowelBar.visibility = View.VISIBLE
+
+        for (form in forms) {
+            val tv = TextView(this).apply {
+                text = form
+                setTextColor(Color.parseColor("#E5A93C"))
+                textSize = 17f
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#2A2E35"))
+                    cornerRadius = dp(6).toFloat()
+                }
+                setOnClickListener {
+                    // Replace the previous single character with the selected vowel form
+                    currentInputConnection?.deleteSurroundingText(1, 0)
+                    commitText(form)
+                    hideVowelBar()
+                }
+            }
+            val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            params.setMargins(3, 2, 3, 2)
+            vowelBar.addView(tv, params)
+        }
+    }
+
+    private fun hideVowelBar() {
+        vowelBar.removeAllViews()
+        vowelBar.visibility = View.GONE
+    }
+
+    private fun createKeyView(label: String, textColorHex: String, sizeSp: Float): TextView {
+        return TextView(this).apply {
+            text = label
+            setTextColor(Color.parseColor(textColorHex))
+            textSize = sizeSp
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#23262B"))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.parseColor("#34383F"))
             }
         }
     }
 
-    private fun clearVowelForms() {
-        vowelButtons.forEach { button ->
-            button.text = ""
-            button.setOnClickListener(null)
-        }
+    private fun commitText(text: String) {
+        currentInputConnection?.commitText(text, 1)
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
     }
 }
