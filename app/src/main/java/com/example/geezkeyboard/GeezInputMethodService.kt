@@ -299,7 +299,7 @@ class GeezInputMethodService : InputMethodService() {
             refreshKeyboard()
         }
         val settingsBtn = createSmallActionButton("⚙️ Settings") {
-            val intent = Intent(this, MainActivity::class.java).apply {
+            val intent = Intent(applicationContext, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
